@@ -69,25 +69,29 @@ For the given Indonesian message, output **ONLY** valid JSON (no extra text):
 }`;
 
         try {
-            const res = await fetch('https://api.x.ai/v1/responses', {
+            const res = await fetch('https://api.x.ai/v1/chat/completions', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${key}`
                 },
                 body: JSON.stringify({
-                    model: "grok-4",
-                    input: [
+                    model: "grok-beta",
+                    messages: [
                         { role: "system", content: systemPrompt },
                         { role: "user", content: `Translate this message:\n\n${text}` }
-                    ]
+                    ],
+                    temperature: 0.5,
+                    max_tokens: 500
                 })
             });
 
+            if (!res.ok) throw new Error(`API error: ${res.status} - ${await res.text()}`);
+
             const data = await res.json();
-            let content = data.output_text || (data.choices && data.choices[0].message.content);
+            const content = data.choices[0].message.content;
             
-            if (!content) throw new Error('No response');
+            if (!content) throw new Error('No response content');
 
             const json = JSON.parse(content);
             
@@ -102,14 +106,14 @@ For the given Indonesian message, output **ONLY** valid JSON (no extra text):
                     <div style="margin:12px 0; padding:12px; background:#111; border-radius:10px;">
                         <strong>${i+1}. English:</strong> ${r.english}<br>
                         <strong>Indonesian (copy-paste ready):</strong> ${r.indonesian}
-                        <button class="copy-btn" onclick="navigator.clipboard.writeText('${r.indonesian.replace(/'/g, "\\'")}'); this.textContent='Copied!'">Copy Indo</button>
+                        <button class="copy-btn" onclick="navigator.clipboard.writeText('${r.indonesian.replace(/'/g, "\\'")}').then(() => this.textContent='Copied!')">Copy Indo</button>
                     </div>
                 `;
             });
             
             outputDiv.innerHTML = html;
         } catch (e) {
-            outputDiv.innerHTML = `Error: ${e.message}<br><br>If you see CORS error, just come back to this Grok chat and I'll help fix it or give another version.`;
+            outputDiv.innerHTML = `Error: ${e.message}<br><br>If it's a CORS error, try these fixes:<br>1. Use on desktop: Open terminal in the folder with the HTML, run \`python3 -m http.server 8000\`, then open http://localhost:8000/IndoTranslator.html in browser.<br>2. On mobile: Use a browser like Firefox with extensions, or upload to free host like GitHub Pages/Replit (but test key security).<br>3. If still stuck, paste the full error back in Grok chat for more help.`;
         }
     }
 </script>
