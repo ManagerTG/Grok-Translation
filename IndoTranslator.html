@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indo → English Smart Translator</title>
+    <style>
+        body { font-family: system-ui; background: #0f0f0f; color: #fff; margin: 0; padding: 16px; }
+        .container { max-width: 600px; margin: auto; }
+        h1 { text-align: center; color: #00ff9d; }
+        textarea, input { width: 100%; padding: 12px; border-radius: 12px; border: none; background: #1f1f1f; color: #fff; font-size: 16px; margin-bottom: 12px; }
+        button { width: 100%; padding: 16px; background: #00ff9d; color: #000; font-weight: bold; border: none; border-radius: 12px; font-size: 18px; }
+        .result { background: #1f1f1f; padding: 16px; border-radius: 12px; margin-top: 16px; white-space: pre-wrap; }
+        .copy-btn { background: #333; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; margin-top: 8px; }
+        .key-section { background: #222; padding: 12px; border-radius: 12px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🇮🇩 → 🇬🇧 Smart Chat Translator</h1>
+    
+    <div class="key-section">
+        <input type="password" id="apiKey" placeholder="Paste your Grok API key here (saved only on your phone)">
+        <button onclick="saveKey()">Save Key</button>
+    </div>
+
+    <textarea id="message" rows="6" placeholder="Paste your friend's Indonesian message here..."></textarea>
+    
+    <button onclick="translateMessage()">Translate + Get Replies</button>
+
+    <div id="output" class="result" style="display: none;"></div>
+</div>
+
+<script>
+    // Load saved key
+    const savedKey = localStorage.getItem('grokKey');
+    if (savedKey) document.getElementById('apiKey').value = savedKey;
+
+    function saveKey() {
+        const key = document.getElementById('apiKey').value.trim();
+        if (key) {
+            localStorage.setItem('grokKey', key);
+            alert('Key saved securely on your phone!');
+        }
+    }
+
+    async function translateMessage() {
+        const key = document.getElementById('apiKey').value.trim() || localStorage.getItem('grokKey');
+        const text = document.getElementById('message').value.trim();
+        
+        if (!key) return alert('Please enter your Grok API key first');
+        if (!text) return alert('Paste a message first');
+
+        const outputDiv = document.getElementById('output');
+        outputDiv.style.display = 'block';
+        outputDiv.innerHTML = 'Thinking with full Grok intelligence... ⏳';
+
+        const systemPrompt = `You are the world's best casual Indonesian-English translator for WhatsApp chats. You perfectly understand slang, abbreviations, Jakartan style, regional words, emojis, flirting, sarcasm, and tone.
+
+For the given Indonesian message, output **ONLY** valid JSON (no extra text):
+{
+  "translation": "natural fluent English translation (keep emojis)",
+  "tone": "one short sentence describing the tone (playful, sulky, flirty, angry, etc.)",
+  "replies": [
+    {"english": "natural English reply 1", "indonesian": "ready-to-send Indonesian version of reply 1"},
+    {"english": "natural English reply 2", "indonesian": "ready-to-send Indonesian version of reply 2"},
+    {"english": "natural English reply 3", "indonesian": "ready-to-send Indonesian version of reply 3"}
+  ]
+}`;
+
+        try {
+            const res = await fetch('https://api.x.ai/v1/responses', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${key}`
+                },
+                body: JSON.stringify({
+                    model: "grok-4",
+                    input: [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: `Translate this message:\n\n${text}` }
+                    ]
+                })
+            });
+
+            const data = await res.json();
+            let content = data.output_text || (data.choices && data.choices[0].message.content);
+            
+            if (!content) throw new Error('No response');
+
+            const json = JSON.parse(content);
+            
+            let html = `
+                <strong>Translation:</strong><br>${json.translation}<br><br>
+                <strong>Tone:</strong> ${json.tone}<br><br>
+                <strong>Reply Suggestions:</strong><br>
+            `;
+            
+            json.replies.forEach((r, i) => {
+                html += `
+                    <div style="margin:12px 0; padding:12px; background:#111; border-radius:10px;">
+                        <strong>${i+1}. English:</strong> ${r.english}<br>
+                        <strong>Indonesian (copy-paste ready):</strong> ${r.indonesian}
+                        <button class="copy-btn" onclick="navigator.clipboard.writeText('${r.indonesian.replace(/'/g, "\\'")}'); this.textContent='Copied!'">Copy Indo</button>
+                    </div>
+                `;
+            });
+            
+            outputDiv.innerHTML = html;
+        } catch (e) {
+            outputDiv.innerHTML = `Error: ${e.message}<br><br>If you see CORS error, just come back to this Grok chat and I'll help fix it or give another version.`;
+        }
+    }
+</script>
+</body>
+</html>
